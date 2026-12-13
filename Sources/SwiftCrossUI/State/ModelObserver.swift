@@ -32,12 +32,8 @@ protocol ModelObserver: AnyObject, Sendable {
     func viewModelDidChange<Backend: BaseAppBackend>(backend: Backend)
 
     /// How deep the observer is in the view graph. Scenes and the app are
-    /// above every view. See ``ModelUpdateQueue``.
+    /// above every view (-1). See ``ModelUpdateQueue``.
     var observationDepth: Int { get }
-}
-
-extension ModelObserver {
-    var observationDepth: Int { -1 }
 }
 
 /// Runs the updates caused by a model change together, outermost observer
@@ -55,6 +51,10 @@ extension ModelObserver {
 enum ModelUpdateQueue {
     private static var pending: [(depth: Int, order: Int, update: () -> Void)] = []
     private static var isScheduled = false
+
+    /// The depth given to view graph nodes created now: a node's children
+    /// are created while it sets this to its own depth plus one.
+    static var depthForNewNodes = 0
 
     static func enqueue<Backend: BaseAppBackend>(
         depth: Int,

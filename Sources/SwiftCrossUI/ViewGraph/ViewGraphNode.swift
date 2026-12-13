@@ -1,8 +1,5 @@
 import Foundation
 
-/// The depth given to view graph nodes created now (see `ModelUpdateQueue`).
-@MainActor var viewGraphDepthForNewNodes = 0
-
 /// A view graph node storing a view, its widget, and its children (likely a
 /// collection of more nodes).
 ///
@@ -78,10 +75,7 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
         environment: EnvironmentValues
     ) {
         self.backend = backend
-        observationDepth = viewGraphDepthForNewNodes
-        let outerDepth = viewGraphDepthForNewNodes
-        viewGraphDepthForNewNodes = observationDepth + 1
-        defer { viewGraphDepthForNewNodes = outerDepth }
+        observationDepth = ModelUpdateQueue.depthForNewNodes
 
         // Restore node snapshot if present.
         self.view = nodeView
@@ -104,6 +98,9 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
 
         dynamicPropertyUpdater.update(view, with: viewEnvironment, previousValue: nil)
 
+        // The children are one level below this node.
+        let outerDepth = ModelUpdateQueue.depthForNewNodes
+        ModelUpdateQueue.depthForNewNodes = observationDepth + 1
         self.children = self.observe(with: backend) {
             view.children(
                 backend: backend,
@@ -111,6 +108,7 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
                 environment: viewEnvironment
             )
         }
+        ModelUpdateQueue.depthForNewNodes = outerDepth
 
         // Then create the widget for the view itself
         let widget = view.asWidget(
@@ -247,10 +245,8 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
         dynamicPropertyUpdater.update(view, with: viewEnvironment, previousValue: previousView)
 
         // Children created while laying out sit one level below this node.
-        let outerDepth = viewGraphDepthForNewNodes
-        viewGraphDepthForNewNodes = observationDepth + 1
-        defer { viewGraphDepthForNewNodes = outerDepth }
-
+        let outerDepth = ModelUpdateQueue.depthForNewNodes
+        ModelUpdateQueue.depthForNewNodes = observationDepth + 1
         let result = self.observe(with: backend) {
             view.computeLayout(
                 widget,
@@ -260,6 +256,7 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
                 backend: backend
             )
         }
+        ModelUpdateQueue.depthForNewNodes = outerDepth
 
         // We assume that the view's sizing behaviour won't change between consecutive
         // layout computations and the following commit, because groups of updates
