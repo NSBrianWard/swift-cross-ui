@@ -9,7 +9,7 @@ extension AppKitBackend: BackendFeatures.Pickers {
     public func createPicker(style: BackendPickerStyle) -> Widget {
         switch style {
             case .menu:
-                return NSPopUpButton()
+                return SizeCachingPopUpButton()
             case .segmented:
                 return NSSegmentedControl()
             case .radioGroup:
@@ -27,18 +27,24 @@ extension AppKitBackend: BackendFeatures.Pickers {
         environment: EnvironmentValues,
         onChange: @escaping (Int?) -> Void
     ) {
-        picker.appearance = environment.colorScheme.nsAppearance
+        picker.setIfChanged(\.appearance, to: environment.colorScheme.nsAppearance)
         if let picker = picker as? NSPopUpButton {
-            picker.isEnabled = environment.isEnabled
+            picker.setIfChanged(\.isEnabled, to: environment.isEnabled)
 
             let menu = picker.menu!
+            let itemCount = menu.numberOfItems
+            var titlesChanged = false
 
             for (item, option) in zip(menu.items, options) {
-                item.attributedTitle = Self.attributedString(
+                let title = Self.attributedString(
                     for: option,
                     in: environment,
                     useTextColor: true
                 )
+                if item.attributedTitle != title {
+                    item.attributedTitle = title
+                    titlesChanged = true
+                }
             }
 
             if menu.numberOfItems < options.count {
@@ -57,15 +63,20 @@ extension AppKitBackend: BackendFeatures.Pickers {
                 }
             }
 
+            // The items set the button's width.
+            if titlesChanged || menu.numberOfItems != itemCount {
+                picker.invalidateIntrinsicContentSize()
+            }
+
             picker.onAction = { picker in
                 let picker = picker as! NSPopUpButton
                 onChange(picker.indexOfSelectedItem)
             }
-            picker.bezelStyle = .regularSquare
+            picker.setIfChanged(\.bezelStyle, to: .regularSquare)
         } else if let picker = picker as? NSSegmentedControl {
-            picker.isEnabled = environment.isEnabled
-            picker.segmentCount = options.count
-            for (i, option) in options.enumerated() {
+            picker.setIfChanged(\.isEnabled, to: environment.isEnabled)
+            picker.setIfChanged(\.segmentCount, to: options.count)
+            for (i, option) in options.enumerated() where picker.label(forSegment: i) != option {
                 picker.setLabel(option, forSegment: i)
             }
             picker.onAction = { picker in

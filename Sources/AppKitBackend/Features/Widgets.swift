@@ -67,3 +67,20 @@ extension AppKitBackend: BackendFeatures.Widgets {
         }
     }
 }
+
+extension NSObjectProtocol where Self: NSView {
+    /// Sets a property only if its value differs.
+    ///
+    /// Views are updated on every layout pass, usually with the values they
+    /// already have. Assigning a control's title, appearance or enabled
+    /// state invalidates its cached size even when the value is the same,
+    /// and on recent macOS versions measuring a button again runs a SwiftUI
+    /// layout, so unconditional assignments made each pass cost several
+    /// milliseconds per control.
+    func setIfChanged<Value: Equatable>(_ keyPath: ReferenceWritableKeyPath<Self, Value>, to value: Value) {
+        if self[keyPath: keyPath] != value {
+            self[keyPath: keyPath] = value
+            invalidateIntrinsicContentSize()
+        }
+    }
+}

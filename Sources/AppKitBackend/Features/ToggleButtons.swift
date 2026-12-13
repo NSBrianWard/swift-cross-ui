@@ -3,7 +3,7 @@ import AppKit
 
 extension AppKitBackend: BackendFeatures.ToggleButtons {
     public func createToggle() -> Widget {
-        let toggle = NSButton()
+        let toggle = SizeCachingButton()
         toggle.setButtonType(.pushOnPushOff)
         return toggle
     }
@@ -15,11 +15,11 @@ extension AppKitBackend: BackendFeatures.ToggleButtons {
         onChange: @escaping (Bool) -> Void
     ) {
         let toggle = toggle as! NSButton
-        toggle.attributedTitle = Self.attributedString(
+        toggle.setIfChanged(\.attributedTitle, to: Self.attributedString(
             for: label,
             in: environment.with(\.multilineTextAlignment, .center)
-        )
-        toggle.isEnabled = environment.isEnabled
+        ))
+        toggle.setIfChanged(\.isEnabled, to: environment.isEnabled)
         toggle.onAction = { toggle in
             let toggle = toggle as! NSButton
             onChange(toggle.state == .on)

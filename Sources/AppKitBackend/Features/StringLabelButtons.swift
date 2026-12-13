@@ -3,7 +3,7 @@ import AppKit
 
 extension AppKitBackend: BackendFeatures.StringLabelButtons {
     public func createSimpleButton() -> Widget {
-        NSButton()
+        SizeCachingButton()
     }
 
     public func updateSimpleButton(
@@ -13,12 +13,14 @@ extension AppKitBackend: BackendFeatures.StringLabelButtons {
         action: @escaping () -> Void
     ) {
         let button = button as! NSButton
-        button.attributedTitle = Self.attributedString(
+        // Only on change: each assignment discards the button's cached
+        // size, and measuring it again is expensive (see `setIfChanged`).
+        button.setIfChanged(\.attributedTitle, to: Self.attributedString(
             for: label,
             in: environment.with(\.multilineTextAlignment, .center)
-        )
-        button.appearance = environment.colorScheme.nsAppearance
-        button.isEnabled = environment.isEnabled
+        ))
+        button.setIfChanged(\.appearance, to: environment.colorScheme.nsAppearance)
+        button.setIfChanged(\.isEnabled, to: environment.isEnabled)
 
         button.onAction = { _ in
             action()
