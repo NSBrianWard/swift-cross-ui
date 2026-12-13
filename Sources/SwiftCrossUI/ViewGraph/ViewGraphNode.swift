@@ -1,5 +1,8 @@
 import Foundation
 
+/// The depth given to view graph nodes created now (see `ModelUpdateQueue`).
+@MainActor var viewGraphDepthForNewNodes = 0
+
 /// A view graph node storing a view, its widget, and its children (likely a
 /// collection of more nodes).
 ///
@@ -63,6 +66,9 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
     /// Used by the ``ModelObserver`` protocol to prevent duplicate view updates.
     var currentViewModelObservationID: UUID?
 
+    /// The node's depth in the view graph (see `ModelUpdateQueue`).
+    let observationDepth: Int
+
     /// Creates a node for a given view while also creating the nodes for its children, creating
     /// the view's widget, and starting to observe its state for changes.
     public init(
@@ -72,6 +78,10 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
         environment: EnvironmentValues
     ) {
         self.backend = backend
+        observationDepth = viewGraphDepthForNewNodes
+        let outerDepth = viewGraphDepthForNewNodes
+        viewGraphDepthForNewNodes = observationDepth + 1
+        defer { viewGraphDepthForNewNodes = outerDepth }
 
         // Restore node snapshot if present.
         self.view = nodeView
@@ -235,6 +245,11 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
         let viewEnvironment = updateEnvironment(environment)
 
         dynamicPropertyUpdater.update(view, with: viewEnvironment, previousValue: previousView)
+
+        // Children created while laying out sit one level below this node.
+        let outerDepth = viewGraphDepthForNewNodes
+        viewGraphDepthForNewNodes = observationDepth + 1
+        defer { viewGraphDepthForNewNodes = outerDepth }
 
         let result = self.observe(with: backend) {
             view.computeLayout(

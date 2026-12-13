@@ -30,6 +30,50 @@ protocol ModelObserver: AnyObject, Sendable {
     ///
     /// - Parameter backend: The backend passed to the last call to ``observe(with:_:)``.
     func viewModelDidChange<Backend: BaseAppBackend>(backend: Backend)
+
+    /// How deep the observer is in the view graph. Scenes and the app are
+    /// above every view. See ``ModelUpdateQueue``.
+    var observationDepth: Int { get }
+}
+
+extension ModelObserver {
+    var observationDepth: Int { -1 }
+}
+
+/// Runs the updates caused by a model change together, outermost observer
+/// first.
+///
+/// A node observes everything read while computing its layout, including
+/// what its descendants read (nested observation tracking merges into the
+/// enclosing scope). So one change notifies a view *and every ancestor*,
+/// and the notifications arrive innermost first: each ancestor then redid
+/// the layout its descendant had just done, re-laying out the window once
+/// per level. Updating the outermost first re-renders the descendants,
+/// which renews their observations, so their own pending updates are
+/// skipped (their observation IDs no longer match).
+@MainActor
+enum ModelUpdateQueue {
+    private static var pending: [(depth: Int, order: Int, update: () -> Void)] = []
+    private static var isScheduled = false
+
+    static func enqueue<Backend: BaseAppBackend>(
+        depth: Int,
+        backend: Backend,
+        _ update: @escaping () -> Void
+    ) {
+        pending.append((depth, pending.count, update))
+        guard !isScheduled else { return }
+        isScheduled = true
+        // Runs after the other updates queued by the same change.
+        backend.runInMainThread { flush() }
+    }
+
+    private static func flush() {
+        isScheduled = false
+        let batch = pending.sorted { ($0.depth, $0.order) < ($1.depth, $1.order) }
+        pending = []
+        for item in batch { item.update() }
+    }
 }
 
 extension ModelObserver {
@@ -58,10 +102,14 @@ extension ModelObserver {
             computation()
         } onChange: { [backend, weak self] in
             backend.runInMainThread {
-                guard
-                    self?.currentViewModelObservationID == observationTrackingID
-                else { return }
-                self?.viewModelDidChange(backend: backend)
+                guard let self else { return }
+                ModelUpdateQueue.enqueue(depth: self.observationDepth, backend: backend) {
+                    [weak self] in
+                    guard
+                        self?.currentViewModelObservationID == observationTrackingID
+                    else { return }
+                    self?.viewModelDidChange(backend: backend)
+                }
             }
         }
     }
