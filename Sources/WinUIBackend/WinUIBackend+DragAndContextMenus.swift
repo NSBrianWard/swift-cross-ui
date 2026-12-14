@@ -82,28 +82,14 @@ extension WinUIBackend: BackendFeatures.ContextMenus {
         let target = contextMenuTarget as! ContextMenuTarget
         guard environment.isEnabled else {
             target.contextFlyout = nil
-            target.makeContent = nil
-            target.menu = nil
             return
         }
-        target.makeContent = content
-        target.environment = environment
         // WinUI shows an element's context flyout on right-click, a long
-        // touch press, or the keyboard's menu key, each of which raises
-        // ContextRequested first: the items are made then. (Made in the
-        // flyout's Opening event, they come too late to be measured, and
-        // the menu shows empty.)
-        guard target.menu == nil else { return }
+        // touch press, or the keyboard's menu key. Its items are made here:
+        // made later, in the flyout's Opening or the element's
+        // ContextRequested event, the menu showed empty.
         let menu = createPopoverMenu()
-        // Kept by the target: XAML holds the flyout itself, not this Swift
-        // wrapper, so a weak reference to it would be gone by the time it's
-        // needed (and the menu would show empty).
-        target.menu = menu
-        target.contextRequested.addHandler { [weak self, weak target] _, _ in
-            guard let self, let target, let menu = target.menu, let makeContent = target.makeContent,
-                  let environment = target.environment else { return }
-            self.updatePopoverMenu(menu, content: makeContent(), environment: environment)
-        }
+        updatePopoverMenu(menu, content: content(), environment: environment)
         target.contextFlyout = menu
     }
 }
@@ -119,7 +105,4 @@ final class DragGestureTarget: WinUI.Canvas {
 
 final class ContextMenuTarget: WinUI.Canvas {
     var child: WinUI.FrameworkElement?
-    var makeContent: (@MainActor () -> ResolvedMenu)?
-    var environment: EnvironmentValues?
-    var menu: MenuFlyout?
 }
