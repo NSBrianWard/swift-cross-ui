@@ -9,6 +9,35 @@ extension AppKitBackend: BackendFeatures.TextViews {
         proposedHeight: Int?,
         environment: EnvironmentValues
     ) -> SIMD2<Int> {
+        // Text is measured again on every layout pass, almost always with
+        // the same font and size; measuring is the expensive part.
+        let key = TextMeasurementKey(
+            text: text,
+            font: environment.resolvedFont,
+            proposedWidth: proposedWidth,
+            proposedHeight: proposedHeight,
+            lineLimit: environment.lineLimitSettings?.limit,
+            reservesSpace: environment.lineLimitSettings?.reservesSpace ?? false
+        )
+        if let cached = TextMeasurementCache.shared.sizes[key] {
+            return cached
+        }
+        let size = measure(
+            text,
+            proposedWidth: proposedWidth,
+            proposedHeight: proposedHeight,
+            environment: environment
+        )
+        TextMeasurementCache.shared.insert(size, for: key)
+        return size
+    }
+
+    private func measure(
+        _ text: String,
+        proposedWidth: Int?,
+        proposedHeight: Int?,
+        environment: EnvironmentValues
+    ) -> SIMD2<Int> {
         let proposedSize = NSSize(
             width: proposedWidth.map(Double.init) ?? .greatestFiniteMagnitude,
             height: proposedHeight.map(Double.init) ?? .greatestFiniteMagnitude
@@ -53,7 +82,12 @@ extension AppKitBackend: BackendFeatures.TextViews {
         environment: EnvironmentValues
     ) {
         let field = textView as! NSTextField
-        field.attributedStringValue = Self.attributedString(for: content, in: environment)
+        // Setting the same string again still invalidates the field's size
+        // and redraws it, on every layout pass.
+        let string = Self.attributedString(for: content, in: environment)
+        if !field.attributedStringValue.isEqual(to: string) {
+            field.attributedStringValue = string
+        }
         if field.isSelectable && !environment.isTextSelectionEnabled {
             field.abortEditing()
         }
@@ -113,6 +147,15 @@ extension AppKitBackend: BackendFeatures.TextViews {
     }
 
     static func font(for font: Font.Resolved) -> NSFont {
+        if let cached = TextMeasurementCache.shared.fonts[font] {
+            return cached
+        }
+        let nsFont = makeFont(for: font)
+        TextMeasurementCache.shared.fonts[font] = nsFont
+        return nsFont
+    }
+
+    private static func makeFont(for font: Font.Resolved) -> NSFont {
         let size = CGFloat(font.pointSize)
         let weight = weight(for: font.weight)
 
@@ -164,5 +207,33 @@ extension NSColor {
         NSColor(name: nil) { _ in
             color
         }
+    }
+}
+
+/// What a text measurement depends on.
+struct TextMeasurementKey: Hashable {
+    var text: String
+    var font: Font.Resolved
+    var proposedWidth: Int?
+    var proposedHeight: Int?
+    var lineLimit: Int?
+    var reservesSpace: Bool
+}
+
+/// Measured text sizes and fonts, reused across layout passes.
+@MainActor
+final class TextMeasurementCache {
+    static let shared = TextMeasurementCache()
+
+    private(set) var sizes: [TextMeasurementKey: SIMD2<Int>] = [:]
+    var fonts: [Font.Resolved: NSFont] = [:]
+
+    func insert(_ size: SIMD2<Int>, for key: TextMeasurementKey) {
+        // A window's worth of labels at a few widths; dropping everything now
+        // and then keeps one-off strings from piling up.
+        if sizes.count >= 20_000 {
+            sizes.removeAll(keepingCapacity: true)
+        }
+        sizes[key] = size
     }
 }
