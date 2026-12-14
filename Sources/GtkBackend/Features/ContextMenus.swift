@@ -12,7 +12,7 @@ extension GtkBackend: BackendFeatures.ContextMenus {
 
     public func updateContextMenuTarget(
         _ contextMenuTarget: Widget,
-        content: ResolvedMenu,
+        content: @escaping @MainActor () -> ResolvedMenu,
         environment: EnvironmentValues
     ) {
         guard let gesture = contextMenuTarget.eventControllers.lazy.compactMap({ controller -> GestureClick? in
@@ -23,7 +23,7 @@ extension GtkBackend: BackendFeatures.ContextMenus {
         gesture.pressed = { [weak self, weak contextMenuTarget] _, nPress, x, y in
             guard let self, let contextMenuTarget, environment.isEnabled, nPress == 1 else { return }
             let menu = self.createPopoverMenu()
-            self.updatePopoverMenu(menu, content: content, environment: environment)
+            self.updatePopoverMenu(menu, content: content(), environment: environment)
             self.showPopoverMenu(menu, at: SIMD2(Int(x), Int(y)), relativeTo: contextMenuTarget, closeHandler: {})
         }
     }

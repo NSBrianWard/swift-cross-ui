@@ -76,18 +76,27 @@ extension WinUIBackend: BackendFeatures.ContextMenus {
 
     public func updateContextMenuTarget(
         _ contextMenuTarget: Widget,
-        content: ResolvedMenu,
+        content: @escaping @MainActor () -> ResolvedMenu,
         environment: EnvironmentValues
     ) {
         let target = contextMenuTarget as! ContextMenuTarget
         guard environment.isEnabled else {
             target.contextFlyout = nil
+            target.makeContent = nil
             return
         }
+        target.makeContent = content
+        target.environment = environment
         // WinUI shows an element's context flyout on right-click, a long
-        // touch press, or the keyboard's menu key.
+        // touch press, or the keyboard's menu key. Its items are made as it
+        // opens.
+        guard target.contextFlyout == nil else { return }
         let menu = createPopoverMenu()
-        updatePopoverMenu(menu, content: content, environment: environment)
+        menu.opening.addHandler { [weak self, weak target, weak menu] _, _ in
+            guard let self, let target, let menu, let makeContent = target.makeContent,
+                  let environment = target.environment else { return }
+            self.updatePopoverMenu(menu, content: makeContent(), environment: environment)
+        }
         target.contextFlyout = menu
     }
 }
@@ -103,4 +112,6 @@ final class DragGestureTarget: WinUI.Canvas {
 
 final class ContextMenuTarget: WinUI.Canvas {
     var child: WinUI.FrameworkElement?
+    var makeContent: (@MainActor () -> ResolvedMenu)?
+    var environment: EnvironmentValues?
 }

@@ -50,6 +50,7 @@ struct ContextMenuModifier<Content: View>: TypeSafeView {
     ) {
         let size = children.child0.commit().size
         backend.setSize(of: widget, to: size.vector)
-        backend.updateContextMenuTarget(widget, content: Menu.resolve(items: items), environment: environment)
+        let items = items
+        backend.updateContextMenuTarget(widget, content: { Menu.resolve(items: items) }, environment: environment)
     }
 }

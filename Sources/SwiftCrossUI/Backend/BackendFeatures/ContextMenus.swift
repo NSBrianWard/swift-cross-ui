@@ -12,11 +12,13 @@ extension BackendFeatures {
         ///
         /// - Parameters:
         ///   - contextMenuTarget: The target to update.
-        ///   - content: The menu's items.
+        ///   - content: Makes the menu's items. Called when the menu opens,
+        ///     not on every update: a view with many rows each with a menu
+        ///     would otherwise build every menu each time it's laid out.
         ///   - environment: The current environment.
         func updateContextMenuTarget(
             _ contextMenuTarget: Widget,
-            content: ResolvedMenu,
+            content: @escaping @MainActor () -> ResolvedMenu,
             environment: EnvironmentValues
         )
     }
