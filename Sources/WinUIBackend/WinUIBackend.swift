@@ -500,18 +500,24 @@ public final class WinUIBackend:
         _ submenus: [ResolvedMenu.Submenu],
         environment: EnvironmentValues
     ) {
-        let items = submenus.map { submenu in
-            let item = MenuBarItem()
-            item.title = submenu.label
-            for subitem in submenu.content.items {
-                item.items.append(
-                    renderMenuItem(subitem, environment: environment)
-                )
+        // Each window gets its own items: a XAML element can only have one
+        // parent, so sharing them fails (and ends the app) when a second
+        // window opens.
+        func makeItems() -> [MenuBarItem] {
+            submenus.map { submenu in
+                let item = MenuBarItem()
+                item.title = submenu.label
+                for subitem in submenu.content.items {
+                    item.items.append(
+                        renderMenuItem(subitem, environment: environment)
+                    )
+                }
+                return item
             }
-            return item
         }
 
         for window in windows {
+            let items = makeItems()
             window.menuBar.items.clear()
             for item in items {
                 window.menuBar.items.append(item)
