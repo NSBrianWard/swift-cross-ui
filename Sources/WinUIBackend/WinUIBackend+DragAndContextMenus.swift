@@ -88,11 +88,13 @@ extension WinUIBackend: BackendFeatures.ContextMenus {
         target.makeContent = content
         target.environment = environment
         // WinUI shows an element's context flyout on right-click, a long
-        // touch press, or the keyboard's menu key. Its items are made as it
-        // opens.
+        // touch press, or the keyboard's menu key, each of which raises
+        // ContextRequested first: the items are made then. (Made in the
+        // flyout's Opening event, they come too late to be measured, and
+        // the menu shows empty.)
         guard target.contextFlyout == nil else { return }
         let menu = createPopoverMenu()
-        menu.opening.addHandler { [weak self, weak target, weak menu] _, _ in
+        target.contextRequested.addHandler { [weak self, weak target, weak menu] _, _ in
             guard let self, let target, let menu, let makeContent = target.makeContent,
                   let environment = target.environment else { return }
             self.updatePopoverMenu(menu, content: makeContent(), environment: environment)
