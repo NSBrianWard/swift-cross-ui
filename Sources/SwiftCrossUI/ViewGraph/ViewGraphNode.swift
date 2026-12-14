@@ -153,6 +153,10 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
     /// current view gets updated due to a state change and has potential to trigger its parent to
     /// update as well, or the current view's child has propagated such an update upwards).
     private func bottomUpUpdate() {
+        // Hidden by a KeepAlive: it's laid out again when it's shown.
+        if let gate = parentEnvironment.keepAliveGate, !gate.isVisible {
+            return
+        }
         // First we compute what size the view will be after the update. If it will change size,
         // propagate the update to this node's parent instead of updating straight away.
         let currentSize = currentLayout?.size

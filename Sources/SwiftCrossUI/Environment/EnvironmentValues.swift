@@ -240,6 +240,9 @@ extension EnvironmentValues {
     ///
     /// Inherited by ``ForEach`` and ``Group`` so that they can be used without
     /// affecting layout.
+    /// Whether the views below a ``KeepAlive`` are shown (nil outside one).
+    @Entry var keepAliveGate: KeepAliveGate? = nil
+
     @Entry public var layoutOrientation: Orientation = .vertical
 
     /// The current stack alignment.
