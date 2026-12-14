@@ -30,6 +30,15 @@ extension AppKitBackend: BackendFeatures.Widgets {
     }
 
     func setSize(of widget: Widget, to proposedSize: ProposedViewSize) {
+        if widget.usesFrameLayout {
+            let current = widget.layoutRect
+            widget.layoutRect.size = NSSize(
+                width: proposedSize.width ?? current.width,
+                height: proposedSize.height ?? current.height
+            )
+            return
+        }
+
         var foundConstraint = false
         for constraint in widget.constraints {
             if constraint.firstAnchor === widget.widthAnchor {

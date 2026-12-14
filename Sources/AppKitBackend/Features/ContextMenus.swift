@@ -4,10 +4,7 @@ import AppKit
 extension AppKitBackend: BackendFeatures.ContextMenus {
     public func createContextMenuTarget(wrapping child: Widget) -> Widget {
         let container = NSContextMenuContainer()
-        container.addSubview(child)
-        child.translatesAutoresizingMaskIntoConstraints = false
-        child.leadingAnchor.constraint(equalTo: container.leadingAnchor).isActive = true
-        child.topAnchor.constraint(equalTo: container.topAnchor).isActive = true
+        container.addWrappedChild(child)
         return container
     }
 

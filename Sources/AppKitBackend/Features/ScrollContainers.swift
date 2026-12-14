@@ -19,24 +19,14 @@ extension AppKitBackend: BackendFeatures.ScrollContainers {
     }
 
     public func createScrollContainer(for child: Widget) -> Widget {
-        let scrollView = NSScrollView()
-
-        let clipView = scrollView.contentView
-        let documentView = NSStackView()
-        documentView.orientation = .vertical
-        documentView.alignment = .leading
-        documentView.translatesAutoresizingMaskIntoConstraints = false
-        documentView.addView(child, in: .top)
+        // Frames, not constraints: the document view is as large as its
+        // child (sized by SwiftCrossUI) and at least as large as the clip view.
+        let scrollView = FrameScrollView()
+        let documentView = ScrollDocumentView()
+        documentView.addWrappedChild(child)
         scrollView.documentView = documentView
-
         scrollView.drawsBackground = false
-
-        documentView.topAnchor.constraint(equalTo: clipView.topAnchor).isActive = true
-        documentView.leftAnchor.constraint(equalTo: clipView.leftAnchor).isActive = true
-        documentView.heightAnchor.constraint(greaterThanOrEqualTo: clipView.heightAnchor)
-            .isActive = true
-        documentView.widthAnchor.constraint(greaterThanOrEqualTo: clipView.widthAnchor)
-            .isActive = true
+        documentView.fit()
 
         return scrollView
     }

@@ -17,6 +17,7 @@ extension AppKitBackend: BackendFeatures.SplitViews {
         leadingChild.leadingAnchor.constraint(equalTo: leadingChildWithEffect.leadingAnchor)
             .isActive = true
         leadingChild.translatesAutoresizingMaskIntoConstraints = false
+
         leadingChildWithEffect.translatesAutoresizingMaskIntoConstraints = false
 
         splitView.addArrangedSubview(leadingChildWithEffect)
@@ -57,6 +58,15 @@ extension AppKitBackend: BackendFeatures.SplitViews {
         let splitView = splitView as! NSCustomSplitView
         splitView.resizingDelegate!.minimumLeadingWidth = minimumWidth
         splitView.resizingDelegate!.maximumLeadingWidth = maximumWidth
+        // The split view may have been laid out before its bounds were known
+        // (it's placed with a frame, so that happens straight away).
+        if let sidebar = splitView.subviews.first {
+            let width = Int(sidebar.frame.width.rounded())
+            let clamped = min(max(width, minimumWidth), max(maximumWidth, minimumWidth))
+            if clamped != width {
+                splitView.setPosition(CGFloat(clamped), ofDividerAt: 0)
+            }
+        }
     }
 
     public func visibleColumns(

@@ -5,24 +5,12 @@ extension AppKitBackend: BackendFeatures.HoverGestures {
     public func createHoverTarget(wrapping child: Widget) -> Widget {
         let container = NSView()
 
-        container.addSubview(child)
-        child.leadingAnchor.constraint(equalTo: container.leadingAnchor)
-            .isActive = true
-        child.topAnchor.constraint(equalTo: container.topAnchor)
-            .isActive = true
-        child.translatesAutoresizingMaskIntoConstraints = false
+        container.addWrappedChild(child)
 
         let hoverGestureTarget = NSCustomHoverTarget()
+        hoverGestureTarget.frame = container.bounds
+        hoverGestureTarget.autoresizingMask = [.width, .height]
         container.addSubview(hoverGestureTarget)
-        hoverGestureTarget.leadingAnchor.constraint(equalTo: container.leadingAnchor)
-            .isActive = true
-        hoverGestureTarget.topAnchor.constraint(equalTo: container.topAnchor)
-            .isActive = true
-        hoverGestureTarget.trailingAnchor.constraint(equalTo: container.trailingAnchor)
-            .isActive = true
-        hoverGestureTarget.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-            .isActive = true
-        hoverGestureTarget.translatesAutoresizingMaskIntoConstraints = false
 
         return container
     }

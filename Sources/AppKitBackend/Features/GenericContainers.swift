@@ -3,9 +3,7 @@ import AppKit
 
 extension AppKitBackend: BackendFeatures.GenericContainers {
     public func createContainer() -> Widget {
-        let container = NSView()
-        container.translatesAutoresizingMaskIntoConstraints = false
-        return container
+        FlippedView()
     }
 
     public func removeAllChildren(of container: Widget) {
@@ -13,8 +11,8 @@ extension AppKitBackend: BackendFeatures.GenericContainers {
     }
 
     public func insert(_ child: Widget, into container: Widget, at index: Int) {
+        child.translatesAutoresizingMaskIntoConstraints = container is FlippedView && child.prefersFrameLayout
         container.subviews.insert(child, at: index)
-        child.translatesAutoresizingMaskIntoConstraints = false
     }
 
     public func swap(childAt firstIndex: Int, withChildAt secondIndex: Int, in container: NSView) {
@@ -42,6 +40,11 @@ extension AppKitBackend: BackendFeatures.GenericContainers {
         )
 
         let child = container.subviews[index]
+
+        if container is FlippedView, child.usesFrameLayout {
+            child.layoutRect.origin = NSPoint(x: position.x, y: position.y)
+            return
+        }
 
         var foundConstraint = false
         for constraint in container.constraints {

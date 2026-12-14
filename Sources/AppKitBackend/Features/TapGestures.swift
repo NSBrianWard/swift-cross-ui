@@ -5,24 +5,12 @@ extension AppKitBackend: BackendFeatures.TapGestures {
     public func createTapGestureTarget(wrapping child: Widget, gesture _: TapGesture) -> Widget {
         let container = NSView()
 
-        container.addSubview(child)
-        child.leadingAnchor.constraint(equalTo: container.leadingAnchor)
-            .isActive = true
-        child.topAnchor.constraint(equalTo: container.topAnchor)
-            .isActive = true
-        child.translatesAutoresizingMaskIntoConstraints = false
+        container.addWrappedChild(child)
 
         let tapGestureTarget = NSCustomTapGestureTarget()
+        tapGestureTarget.frame = container.bounds
+        tapGestureTarget.autoresizingMask = [.width, .height]
         container.addSubview(tapGestureTarget)
-        tapGestureTarget.leadingAnchor.constraint(equalTo: container.leadingAnchor)
-            .isActive = true
-        tapGestureTarget.topAnchor.constraint(equalTo: container.topAnchor)
-            .isActive = true
-        tapGestureTarget.trailingAnchor.constraint(equalTo: container.trailingAnchor)
-            .isActive = true
-        tapGestureTarget.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-            .isActive = true
-        tapGestureTarget.translatesAutoresizingMaskIntoConstraints = false
 
         return container
     }

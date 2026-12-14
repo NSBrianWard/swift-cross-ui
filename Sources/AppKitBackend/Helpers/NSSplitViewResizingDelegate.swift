@@ -50,7 +50,9 @@ class NSSplitViewResizingDelegate: NSObject, NSSplitViewDelegate {
         constrainMaxCoordinate proposedMaximumPosition: CGFloat,
         ofSubviewAt dividerIndex: Int
     ) -> CGFloat {
-        if dividerIndex == 0 {
+        // The bounds are set after the split view is first laid out; until
+        // then (0) they don't apply.
+        if dividerIndex == 0, maximumLeadingWidth > 0 {
             return CGFloat(maximumLeadingWidth)
         } else {
             return proposedMaximumPosition
@@ -62,7 +64,8 @@ class NSSplitViewResizingDelegate: NSObject, NSSplitViewDelegate {
 
         if isFirstUpdate {
             splitView.setPosition(max(200, CGFloat(minimumLeadingWidth)), ofDividerAt: 0)
-            isFirstUpdate = false
+            // Not over until the bounds are known (see above).
+            isFirstUpdate = maximumLeadingWidth == 0
         } else {
             let newWidth = splitView.subviews[0].frame.width
             // If AppKit is trying to automatically resize our side bar (e.g. because the split

@@ -4,10 +4,7 @@ import AppKit
 extension AppKitBackend: BackendFeatures.DragGestures {
     public func createDragGestureTarget(wrapping child: Widget) -> Widget {
         let container = NSDragGestureTarget()
-        container.addSubview(child)
-        child.translatesAutoresizingMaskIntoConstraints = false
-        child.leadingAnchor.constraint(equalTo: container.leadingAnchor).isActive = true
-        child.topAnchor.constraint(equalTo: container.topAnchor).isActive = true
+        container.addWrappedChild(child)
         return container
     }
 

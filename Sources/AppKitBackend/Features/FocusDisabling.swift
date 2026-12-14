@@ -3,9 +3,7 @@ import AppKit
 
 extension AppKitBackend: BackendFeatures.FocusDisabling {
     public func createFocusContainer() -> NSView {
-        let container = FocusabilityContainer()
-        container.translatesAutoresizingMaskIntoConstraints = false
-        return container
+        FocusabilityContainer()
     }
 
     public func updateFocusContainer(
