@@ -83,6 +83,7 @@ extension WinUIBackend: BackendFeatures.ContextMenus {
         guard environment.isEnabled else {
             target.contextFlyout = nil
             target.makeContent = nil
+            target.menu = nil
             return
         }
         target.makeContent = content
@@ -92,10 +93,14 @@ extension WinUIBackend: BackendFeatures.ContextMenus {
         // ContextRequested first: the items are made then. (Made in the
         // flyout's Opening event, they come too late to be measured, and
         // the menu shows empty.)
-        guard target.contextFlyout == nil else { return }
+        guard target.menu == nil else { return }
         let menu = createPopoverMenu()
-        target.contextRequested.addHandler { [weak self, weak target, weak menu] _, _ in
-            guard let self, let target, let menu, let makeContent = target.makeContent,
+        // Kept by the target: XAML holds the flyout itself, not this Swift
+        // wrapper, so a weak reference to it would be gone by the time it's
+        // needed (and the menu would show empty).
+        target.menu = menu
+        target.contextRequested.addHandler { [weak self, weak target] _, _ in
+            guard let self, let target, let menu = target.menu, let makeContent = target.makeContent,
                   let environment = target.environment else { return }
             self.updatePopoverMenu(menu, content: makeContent(), environment: environment)
         }
@@ -116,4 +121,5 @@ final class ContextMenuTarget: WinUI.Canvas {
     var child: WinUI.FrameworkElement?
     var makeContent: (@MainActor () -> ResolvedMenu)?
     var environment: EnvironmentValues?
+    var menu: MenuFlyout?
 }
