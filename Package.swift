@@ -185,9 +185,11 @@ let package = Package(
             url: "https://github.com/apple/swift-collections",
             .upToNextMajor(from: "1.5.0")
         ),
+        // Our fork: on Windows and Linux it uses its own observation (not the
+        // standard library's), so each view's tracking can be kept separate.
         .package(
-            url: "https://github.com/moreSwift/swift-observation-polyfill",
-            .upToNextMinor(from: "0.1.1")
+            url: "https://github.com/NSBrianWard/swift-observation-polyfill",
+            branch: "dukenukemui"
         ),
         // .package(
         //     url: "https://github.com/stackotter/TermKit",

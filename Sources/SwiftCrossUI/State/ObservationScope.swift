@@ -1,5 +1,5 @@
 import Foundation
-import ObservationPolyfillCore
+@_spi(SwiftCrossUI) import ObservationPolyfillCore
 
 #if canImport(Darwin)
     import Darwin
@@ -32,6 +32,9 @@ enum ObservationScope {
             /// (`__PTK_FRAMEWORK_SWIFT_KEY6`).
             case pthreadKey(pthread_key_t)
         #endif
+        /// Our fork of the observation polyfill, where it runs on its own
+        /// (Windows, Linux): its slot is ours.
+        case polyfill
         /// The runtime's own accessors, where they're exported.
         case functions(
             get: @convention(c) () -> UnsafeMutableRawPointer?,
@@ -47,6 +50,7 @@ enum ObservationScope {
             #if canImport(Darwin)
                 case .pthreadKey: mode = "per view (pthread key)"
             #endif
+            case .polyfill: mode = "per view (observation polyfill)"
             case .functions: mode = "per view (runtime functions)"
         }
         FileHandle.standardError.write(Data("SwiftCrossUI: observation tracked \(mode)\n".utf8))
@@ -74,6 +78,10 @@ enum ObservationScope {
             #if canImport(Darwin)
                 case .pthreadKey(let key): return pthread_getspecific(key)
             #endif
+            case .polyfill:
+                let saved = _ObservationPolyfillScope.detach()
+                _ObservationPolyfillScope.restore(saved)
+                return saved
             case .functions(let get, _): return get()
         }
     }
@@ -83,6 +91,12 @@ enum ObservationScope {
             #if canImport(Darwin)
                 case .pthreadKey(let key): _ = pthread_setspecific(key, value)
             #endif
+            case .polyfill:
+                if value == nil {
+                    _ = _ObservationPolyfillScope.detach()
+                } else {
+                    _ObservationPolyfillScope.restore(value)
+                }
             case .functions(_, let set): set(value)
         }
     }
@@ -92,6 +106,11 @@ enum ObservationScope {
             return nil
         }
         var candidates: [Access] = []
+        // Our fork of the polyfill runs its own observation on every
+        // platform; the standard library's slot (a reserved pthread key on
+        // Darwin, or exported accessors) is only for apps that observe with
+        // the standard `@Observable`.
+        if _ObservationPolyfillScope.isStandalone { candidates.append(.polyfill) }
         if let functions = exportedFunctions() { candidates.append(functions) }
         #if canImport(Darwin)
             candidates.append(.pthreadKey(106))

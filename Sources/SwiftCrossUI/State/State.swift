@@ -1,5 +1,8 @@
 import Foundation
 import ObservationPolyfillCore
+#if canImport(Observation)
+    import Observation
+#endif
 
 // TODO: Document State properly, this is an important type.
 // - It supports value types
@@ -76,18 +79,14 @@ extension State {
         implementation = StateImpl(initialStorage: Storage(initialValue))
     }
 
-    #if canImport(Darwin)
-        // NB: Needed to prevent deprecation warnings for `Observable` types, which
-        // *are* supported
-        // Causes a compilation error on Windows and Linux where
-        // ObservationPolyfillCore.Observable just uses standard Observable
-        // under the hood.
-        public init(wrappedValue initialValue: Value)
-            where Value: ObservationPolyfillCore.Observable & AnyObject
-        {
-            implementation = StateImpl(initialStorage: Storage(initialValue))
-        }
-    #endif
+    // NB: Needed to prevent deprecation warnings for `Observable` types, which
+    // *are* supported. (Our fork of the polyfill keeps its own `Observable`
+    // on Windows and Linux, so this no longer clashes with the standard one.)
+    public init(wrappedValue initialValue: Value)
+        where Value: ObservationPolyfillCore.Observable & AnyObject
+    {
+        implementation = StateImpl(initialStorage: Storage(initialValue))
+    }
 }
 
 extension State: SnapshottableProperty {
