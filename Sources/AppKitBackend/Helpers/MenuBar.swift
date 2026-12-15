@@ -287,11 +287,18 @@ enum MenuBar {
         }
 
         let menuBar = NSMenu()
-        for menu in [appMenu, fileMenu, editMenu, viewMenu] {
+        // A Format menu goes between Edit and View, as the HIG orders them.
+        let formatMenus = uniqueMenus.filter { $0.title == "Format" }
+        uniqueMenus.removeAll { $0.title == "Format" }
+        for menu in [appMenu, fileMenu, editMenu] {
             let menuItem = NSMenuItem()
             menuItem.submenu = menu
             menuBar.addItem(menuItem)
         }
+        menuBar.items += formatMenus
+        let viewMenuItem = NSMenuItem()
+        viewMenuItem.submenu = viewMenu
+        menuBar.addItem(viewMenuItem)
         menuBar.items += uniqueMenus
         for menu in [windowMenu, helpMenu] {
             let menuItem = NSMenuItem()
