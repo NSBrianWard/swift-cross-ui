@@ -23,17 +23,32 @@ public class NSCustomWindow: NSWindow {
         backingScaleFactorOverride ?? super.backingScaleFactor
     }
 
+    /// The last answer for ``initialFirstResponder``, kept until the run
+    /// loop turns. AppKit asks for it each time it removes a view from the
+    /// window, and each answer searched the focus chain, so removing a
+    /// panel of a few hundred views searched it a few hundred times.
+    private var cachedInitialFirstResponder: (suggestion: NSView, result: NSView?)?
+
     override public var initialFirstResponder: NSView? {
         get {
             guard let responder = super.initialFirstResponder else {
                 return nil
             }
+            if let cached = cachedInitialFirstResponder, cached.suggestion === responder {
+                return cached.result
+            }
             // Doing this in set doesn't work for some reason.
             // set gets called first, sets the value but its nil for the get
             // directly after. Doing it here instead works.
-            return findNextAllowedFocusTarget(suggestion: responder)
+            let result = findNextAllowedFocusTarget(suggestion: responder)
+            cachedInitialFirstResponder = (responder, result)
+            DispatchQueue.main.async { [weak self] in
+                self?.cachedInitialFirstResponder = nil
+            }
+            return result
         }
         set {
+            cachedInitialFirstResponder = nil
             super.initialFirstResponder = newValue
         }
     }
