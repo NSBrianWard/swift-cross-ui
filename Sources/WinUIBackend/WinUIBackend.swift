@@ -888,6 +888,32 @@ public final class WinUIBackend:
         proposedHeight: Int?,
         environment: EnvironmentValues
     ) -> SIMD2<Int> {
+        // Measuring is the expensive part, and almost always repeats (see
+        // TextMeasurementCache).
+        let key = TextMeasurementCache.Key(
+            text: text,
+            environment: environment,
+            proposedWidth: proposedWidth,
+            proposedHeight: proposedHeight
+        )
+        return TextMeasurementCache.shared.size(for: key) {
+            measureText(
+                text,
+                whenDisplayedIn: widget,
+                proposedWidth: proposedWidth,
+                proposedHeight: proposedHeight,
+                environment: environment
+            )
+        }
+    }
+
+    private func measureText(
+        _ text: String,
+        whenDisplayedIn widget: Widget,
+        proposedWidth: Int?,
+        proposedHeight: Int?,
+        environment: EnvironmentValues
+    ) -> SIMD2<Int> {
         // Update the text view's environment and measure its desired line height
         updateTextView(measurementTextBlock, content: text, environment: environment)
 
@@ -949,7 +975,10 @@ public final class WinUIBackend:
         environment: EnvironmentValues
     ) {
         let block = textView as! TextBlock
-        block.text = content
+        // Setting the same text again still makes XAML measure it again.
+        if block.text != content {
+            block.text = content
+        }
         block.isTextSelectionEnabled = environment.isTextSelectionEnabled
         // TODO: Font design handling (monospace vs normal)
         environment.apply(to: block)

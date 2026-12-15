@@ -47,15 +47,42 @@ extension UIKitBackend {
     ) {
         let wrapper = textView as! WrapperWidget<TextView>
         wrapper.child.overrideUserInterfaceStyle = environment.colorScheme.userInterfaceStyle
-        wrapper.child.attributedText = UIKitBackend.attributedString(
-            text: content,
-            environment: environment
-        )
+        let text = UIKitBackend.attributedString(text: content, environment: environment)
+        // Setting the same text again invalidates and redraws the view.
+        if wrapper.child.attributedText?.isEqual(to: text) != true {
+            wrapper.child.attributedText = text
+        }
         wrapper.child.isSelectable = environment.isTextSelectionEnabled
     }
 
     public func size(
         of text: String,
+        whenDisplayedIn widget: Widget,
+        proposedWidth: Int?,
+        proposedHeight: Int?,
+        environment: EnvironmentValues
+    ) -> SIMD2<Int> {
+        // Measuring is the expensive part, and almost always repeats (see
+        // TextMeasurementCache).
+        let key = TextMeasurementCache.Key(
+            text: text,
+            environment: environment,
+            proposedWidth: proposedWidth,
+            proposedHeight: proposedHeight
+        )
+        return TextMeasurementCache.shared.size(for: key) {
+            measureText(
+                text,
+                whenDisplayedIn: widget,
+                proposedWidth: proposedWidth,
+                proposedHeight: proposedHeight,
+                environment: environment
+            )
+        }
+    }
+
+    private func measureText(
+        _ text: String,
         whenDisplayedIn widget: Widget,
         proposedWidth: Int?,
         proposedHeight: Int?,

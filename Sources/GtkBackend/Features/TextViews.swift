@@ -10,6 +10,32 @@ extension GtkBackend: BackendFeatures.TextViews {
         proposedHeight: Int?,
         environment: EnvironmentValues
     ) -> SIMD2<Int> {
+        // Measuring is the expensive part, and almost always repeats (see
+        // TextMeasurementCache).
+        let key = TextMeasurementCache.Key(
+            text: text,
+            environment: environment,
+            proposedWidth: proposedWidth,
+            proposedHeight: proposedHeight, variant: String(describing: type(of: widget)) + ((widget as? CustomLabel).map { "\($0.ellipsize)" } ?? "")
+        )
+        return TextMeasurementCache.shared.size(for: key) {
+            measureText(
+                text,
+                whenDisplayedIn: widget,
+                proposedWidth: proposedWidth,
+                proposedHeight: proposedHeight,
+                environment: environment
+            )
+        }
+    }
+
+    private func measureText(
+        _ text: String,
+        whenDisplayedIn widget: Widget,
+        proposedWidth: Int?,
+        proposedHeight: Int?,
+        environment: EnvironmentValues
+    ) -> SIMD2<Int> {
         let ellipsize: EllipsizeMode
         if let widget = widget as? CustomLabel {
             ellipsize = widget.ellipsize
@@ -75,7 +101,9 @@ extension GtkBackend: BackendFeatures.TextViews {
         environment: EnvironmentValues
     ) {
         let textView = textView as! CustomLabel
-        textView.label = content
+        if textView.label != content {
+            textView.label = content
+        }
         textView.justify =
             switch environment.multilineTextAlignment {
                 case .leading:
