@@ -49,7 +49,7 @@ extension UIKitBackend {
         wrapper.child.overrideUserInterfaceStyle = environment.colorScheme.userInterfaceStyle
         let text = UIKitBackend.attributedString(text: content, environment: environment)
         // Setting the same text again invalidates and redraws the view.
-        if wrapper.child.attributedText?.isEqual(to: text) != true {
+        if !wrapper.child.attributedText.isEqual(to: text) {
             wrapper.child.attributedText = text
         }
         wrapper.child.isSelectable = environment.isTextSelectionEnabled
