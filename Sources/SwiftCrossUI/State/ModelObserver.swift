@@ -98,6 +98,10 @@ extension ModelObserver {
     ) -> Result {
         let observationTrackingID = UUID()
         self.currentViewModelObservationID = observationTrackingID
+        // Track only this observer's own reads, not merged into whatever
+        // encloses it (see ObservationScope).
+        let enclosing = ObservationScope.detach()
+        defer { ObservationScope.restore(enclosing) }
         return ObservationPolyfillCore.withObservationTracking {
             computation()
         } onChange: { [backend, weak self] in
