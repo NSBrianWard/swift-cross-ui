@@ -109,6 +109,11 @@ enum MenuBar {
                     keyEquivalent: ("v", .command)
                 ),
                 NSMenuItem(
+                    title: "Paste and Match Style",
+                    action: #selector(NSTextView.pasteAsPlainText(_:)),
+                    keyEquivalent: ("v", [.command, .option, .shift])
+                ),
+                NSMenuItem(
                     title: "Delete",
                     action: #selector(NSText.delete(_:))
                 ),
@@ -117,8 +122,99 @@ enum MenuBar {
                     action: #selector(NSText.selectAll(_:)),
                     keyEquivalent: ("a", .command)
                 ),
+
+                NSMenuItem.separator(),
+
+                // The standard text submenus. Text views answer them; AppKit disables
+                // them elsewhere.
+                submenu("Spelling and Grammar", [
+                    NSMenuItem(
+                        title: "Show Spelling and Grammar",
+                        action: #selector(NSText.showGuessPanel(_:)),
+                        keyEquivalent: (":", .command)
+                    ),
+                    NSMenuItem(
+                        title: "Check Document Now",
+                        action: #selector(NSText.checkSpelling(_:)),
+                        keyEquivalent: (";", .command)
+                    ),
+                    NSMenuItem.separator(),
+                    NSMenuItem(
+                        title: "Check Spelling While Typing",
+                        action: #selector(NSTextView.toggleContinuousSpellChecking(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Check Grammar With Spelling",
+                        action: #selector(NSTextView.toggleGrammarChecking(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Correct Spelling Automatically",
+                        action: #selector(NSTextView.toggleAutomaticSpellingCorrection(_:))
+                    ),
+                ]),
+                submenu("Substitutions", [
+                    NSMenuItem(
+                        title: "Show Substitutions",
+                        action: #selector(NSTextView.orderFrontSubstitutionsPanel(_:))
+                    ),
+                    NSMenuItem.separator(),
+                    NSMenuItem(
+                        title: "Smart Copy/Paste",
+                        action: #selector(NSTextView.toggleSmartInsertDelete(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Smart Quotes",
+                        action: #selector(NSTextView.toggleAutomaticQuoteSubstitution(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Smart Dashes",
+                        action: #selector(NSTextView.toggleAutomaticDashSubstitution(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Smart Links",
+                        action: #selector(NSTextView.toggleAutomaticLinkDetection(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Data Detectors",
+                        action: #selector(NSTextView.toggleAutomaticDataDetection(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Text Replacement",
+                        action: #selector(NSTextView.toggleAutomaticTextReplacement(_:))
+                    ),
+                ]),
+                submenu("Transformations", [
+                    NSMenuItem(
+                        title: "Make Upper Case",
+                        action: #selector(NSResponder.uppercaseWord(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Make Lower Case",
+                        action: #selector(NSResponder.lowercaseWord(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Capitalize",
+                        action: #selector(NSResponder.capitalizeWord(_:))
+                    ),
+                ]),
+                submenu("Speech", [
+                    NSMenuItem(
+                        title: "Start Speaking",
+                        action: #selector(NSTextView.startSpeaking(_:))
+                    ),
+                    NSMenuItem(
+                        title: "Stop Speaking",
+                        action: #selector(NSTextView.stopSpeaking(_:))
+                    ),
+                ]),
             ]
         )
+    }
+
+    private static func submenu(_ title: String, _ items: [NSMenuItem]) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil)
+        item.submenu = NSMenu(title: title, items: items)
+        return item
     }
 
     private static var viewMenu: NSMenu {
@@ -172,17 +268,18 @@ enum MenuBar {
 
         var uniqueMenus: [NSMenuItem] = []
         do {
-            let defaultMenus = [fileMenu, editMenu, viewMenu, windowMenu, helpMenu]
+            let defaultMenus = [appMenu, fileMenu, editMenu, viewMenu, windowMenu, helpMenu]
             for menu in extraMenus {
-                // To merge app-defined File, Edit, View, Window, and Help menus with our own, we
-                // check if the menu titles match. If they do, we move every item from the user's
-                // menu to our own.
+                // To merge app-defined File, Edit, View, Window, and Help menus (and a menu
+                // titled with the app's name, for the app menu) with our own, we check if the
+                // menu titles match. If they do, we move every item from the user's menu to
+                // our own.
                 if let submenu = menu.submenu,
                    let matchingMenu = defaultMenus.first(where: { $0.title == menu.title })
                 {
                     let items = submenu.items
                     submenu.removeAllItems()
-                    matchingMenu.items += items
+                    merge(items, into: matchingMenu)
                 } else {
                     uniqueMenus.append(menu)
                 }
@@ -206,6 +303,57 @@ enum MenuBar {
         NSApplication.shared.windowsMenu = windowMenu
         NSApplication.shared.helpMenu = helpMenu
         NSApplication.shared.mainMenu = menuBar
+    }
+}
+
+extension MenuBar {
+    /// Adds an app's items to one of the default menus.
+    ///
+    /// An item titled like a default item (say, "Undo" or "About MyApp")
+    /// takes that item's place, so the app can supply its own action without
+    /// the menu showing the command twice; the default's key equivalent is
+    /// kept unless the app's item has its own. Other items go where they sit
+    /// relative to those: before the first item that took a default's place,
+    /// or after the last one. With none, they're added at the end. A
+    /// separator next to an existing one is dropped.
+    static func merge(_ items: [NSMenuItem], into menu: NSMenu) {
+        func match(_ item: NSMenuItem) -> Int? {
+            guard !item.isSeparatorItem else { return nil }
+            return menu.items.firstIndex { !$0.isSeparatorItem && $0.title == item.title }
+        }
+        func isSeparator(at index: Int) -> Bool {
+            menu.items.indices.contains(index) && menu.items[index].isSeparatorItem
+        }
+
+        var cursor = items.lazy.compactMap(match).first ?? menu.items.count
+        var inserted = false
+        for item in items {
+            if let index = match(item) {
+                let replaced = menu.items[index]
+                if item.keyEquivalent.isEmpty, !replaced.keyEquivalent.isEmpty {
+                    item.keyEquivalent = replaced.keyEquivalent
+                    item.keyEquivalentModifierMask = replaced.keyEquivalentModifierMask
+                }
+                menu.removeItem(at: index)
+                menu.insertItem(item, at: index)
+                cursor = index + 1
+            } else if item.isSeparatorItem {
+                if isSeparator(at: cursor) {
+                    cursor += 1
+                } else if cursor > 0, !isSeparator(at: cursor - 1) {
+                    menu.insertItem(item, at: cursor)
+                    cursor += 1
+                }
+            } else {
+                menu.insertItem(item, at: cursor)
+                cursor += 1
+                inserted = true
+            }
+        }
+        // Keep the app's last group apart from the default items after it.
+        if inserted, cursor < menu.items.count, !isSeparator(at: cursor), !isSeparator(at: cursor - 1) {
+            menu.insertItem(NSMenuItem.separator(), at: cursor)
+        }
     }
 }
 
