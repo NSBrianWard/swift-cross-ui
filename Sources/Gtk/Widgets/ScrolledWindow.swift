@@ -57,6 +57,45 @@ public class ScrolledWindow: Widget {
         verticalAdjustment = vertical
     }
 
+    /// How much width a vertical scroll bar takes from the content beside
+    /// it: none where GTK overlays its scroll bars on the content (the
+    /// default), and the bar's own width where the desktop asks for
+    /// permanent scroll bars (GNOME's "Always Show Scroll Bars", or
+    /// `gtk-overlay-scrolling=false` in GTK's settings.ini). Read once.
+    public static var reservedScrollBarWidth: Int {
+        if let width = cachedReservedWidth { return width }
+        let width = overlaysScrollBars() ? 0 : measuredScrollBarWidth()
+        cachedReservedWidth = width
+        return width
+    }
+
+    nonisolated(unsafe) private static var cachedReservedWidth: Int?
+
+    private static func overlaysScrollBars() -> Bool {
+        guard let settings = gtk_settings_get_default() else { return true }
+        var storage = GValue()
+        let value = g_value_init(&storage, Bool.type)!
+        defer { g_value_unset(value) }
+        g_object_get_property(
+            UnsafeMutableRawPointer(settings).assumingMemoryBound(to: CGtk.GObject.self),
+            "gtk-overlay-scrolling",
+            value
+        )
+        return Bool(value)
+    }
+
+    /// A scrolled window with an empty child and a permanent vertical bar is
+    /// exactly as wide as the bar, margins and all.
+    private static func measuredScrollBarWidth() -> Int {
+        let window = gtk_scrolled_window_new()!
+        _ = g_object_ref_sink(window)
+        defer { g_object_unref(window) }
+        gtk_scrolled_window_set_policy(OpaquePointer(window), GTK_POLICY_NEVER, GTK_POLICY_ALWAYS)
+        var minimum: Int32 = 0
+        gtk_widget_measure(window, GTK_ORIENTATION_HORIZONTAL, -1, &minimum, nil, nil, nil)
+        return Int(max(minimum, 0))
+    }
+
     public func setChild(_ child: Widget) {
         self.child?.parentWidget = nil
         self.child = child

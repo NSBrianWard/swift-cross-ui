@@ -161,33 +161,43 @@ public struct ScrollView<Content: View>: TypeSafeView, View {
         let finalContentSize = children.child.commit().size
 
         backend.setSize(of: widget, to: scrollViewSize.vector)
+
+        // The area the content shows in: the scroll view less any scroll bars
+        // that take up room (rather than overlaying the content). Filling the
+        // whole scroll view instead made the content wider than that area by
+        // a bar's width, and so scrollable sideways under a bar.
+        let scrollBarWidth = Double(backend.scrollBarWidth)
+        let visibleSize = ViewSize(
+            scrollViewSize.width - (children.hasVerticalScrollBar ? scrollBarWidth : 0),
+            scrollViewSize.height - (children.hasHorizontalScrollBar ? scrollBarWidth : 0)
+        )
         backend.setSize(
             of: children.innerContainer.into(),
             to: SIMD2(
-                max(finalContentSize.vector.x, scrollViewSize.vector.x),
-                max(finalContentSize.vector.y, scrollViewSize.vector.y)
+                max(finalContentSize.vector.x, visibleSize.vector.x),
+                max(finalContentSize.vector.y, visibleSize.vector.y)
             )
         )
 
         let contentX: Double
-        if finalContentSize.width < scrollViewSize.width {
+        if finalContentSize.width < visibleSize.width {
             let alignment = axes.contains(.vertical)
                 ? HorizontalAlignment.center : HorizontalAlignment.leading
             contentX = alignment.position(
                 ofChild: finalContentSize.width,
-                in: scrollViewSize.width
+                in: visibleSize.width
             )
         } else {
             contentX = 0
         }
 
         let contentY: Double
-        if finalContentSize.height < scrollViewSize.height {
+        if finalContentSize.height < visibleSize.height {
             let alignment = axes.contains(.horizontal)
                 ? VerticalAlignment.center : VerticalAlignment.top
             contentY = alignment.position(
                 ofChild: finalContentSize.height,
-                in: scrollViewSize.height
+                in: visibleSize.height
             )
         } else {
             contentY = 0
