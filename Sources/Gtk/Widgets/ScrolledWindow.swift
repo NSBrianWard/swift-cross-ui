@@ -26,6 +26,35 @@ public class ScrolledWindow: Widget {
             hasHorizontalScrollBar ? GTK_POLICY_AUTOMATIC : GTK_POLICY_NEVER,
             hasVerticalScrollBar ? GTK_POLICY_AUTOMATIC : GTK_POLICY_NEVER
         )
+        pinsHorizontalOffset = !hasHorizontalScrollBar
+        pinsVerticalOffset = !hasVerticalScrollBar
+        watchOffsets()
+        if pinsHorizontalOffset { horizontalAdjustment?.resetToStart() }
+        if pinsVerticalOffset { verticalAdjustment?.resetToStart() }
+    }
+
+    // GTK_POLICY_NEVER only hides a scroll bar. When a child's minimum size
+    // is a little wider than the size SwiftCrossUI gave it, the viewport can
+    // still be scrolled along that axis, and moving focus into a field does
+    // so: the content slides sideways and its leading edge is cut off. An
+    // axis without a scroll bar is kept at its start.
+    private var pinsHorizontalOffset = false
+    private var pinsVerticalOffset = false
+    private var horizontalAdjustment: Adjustment?
+    private var verticalAdjustment: Adjustment?
+
+    private func watchOffsets() {
+        guard horizontalAdjustment == nil else { return }
+        let horizontal = Adjustment(gtk_scrolled_window_get_hadjustment(opaquePointer))
+        let vertical = Adjustment(gtk_scrolled_window_get_vadjustment(opaquePointer))
+        horizontal.addSignal(name: "value-changed") { [weak self, weak horizontal] in
+            if self?.pinsHorizontalOffset == true { horizontal?.resetToStart() }
+        }
+        vertical.addSignal(name: "value-changed") { [weak self, weak vertical] in
+            if self?.pinsVerticalOffset == true { vertical?.resetToStart() }
+        }
+        horizontalAdjustment = horizontal
+        verticalAdjustment = vertical
     }
 
     public func setChild(_ child: Widget) {
@@ -43,5 +72,16 @@ public class ScrolledWindow: Widget {
 
     public func getChild() -> Widget? {
         return child
+    }
+}
+
+/// A scrolled window's offset along one axis.
+final class Adjustment: GObject {
+    func resetToStart() {
+        let adjustment: UnsafeMutablePointer<GtkAdjustment> = gobjectPointer.cast()
+        let lower = gtk_adjustment_get_lower(adjustment)
+        if gtk_adjustment_get_value(adjustment) != lower {
+            gtk_adjustment_set_value(adjustment, lower)
+        }
     }
 }
