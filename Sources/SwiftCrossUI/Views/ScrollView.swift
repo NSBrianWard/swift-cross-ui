@@ -167,9 +167,12 @@ public struct ScrollView<Content: View>: TypeSafeView, View {
         // whole scroll view instead made the content wider than that area by
         // a bar's width, and so scrollable sideways under a bar.
         let scrollBarWidth = Double(backend.scrollBarWidth)
+        // Never negative: a scroll view narrower than its bar (a hidden one
+        // laid out at zero size, say) would otherwise get a negative size,
+        // which WinUI rejects with an exception.
         let visibleSize = ViewSize(
-            scrollViewSize.width - (children.hasVerticalScrollBar ? scrollBarWidth : 0),
-            scrollViewSize.height - (children.hasHorizontalScrollBar ? scrollBarWidth : 0)
+            max(scrollViewSize.width - (children.hasVerticalScrollBar ? scrollBarWidth : 0), 0),
+            max(scrollViewSize.height - (children.hasHorizontalScrollBar ? scrollBarWidth : 0), 0)
         )
         backend.setSize(
             of: children.innerContainer.into(),
