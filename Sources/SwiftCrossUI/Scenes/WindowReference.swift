@@ -147,6 +147,27 @@ final class WindowReference<SceneType: WindowingScene>: ModelObserver {
         environment: EnvironmentValues,
         windowSizeIsFinal: Bool = false
     ) {
+        if UpdateStats.isEnabled { UpdateStats.windowPasses += 1 }
+        UpdateStats.measure("window update") {
+            updateNow(
+                newScene,
+                proposedWindowSize: proposedWindowSize,
+                needsWindowSizeCommit: needsWindowSizeCommit,
+                backend: backend,
+                environment: environment,
+                windowSizeIsFinal: windowSizeIsFinal
+            )
+        }
+    }
+
+    private func updateNow<Backend: BaseAppBackend>(
+        _ newScene: SceneType?,
+        proposedWindowSize: SIMD2<Int>,
+        needsWindowSizeCommit: Bool,
+        backend: Backend,
+        environment: EnvironmentValues,
+        windowSizeIsFinal: Bool = false
+    ) {
         guard let window = window as? Backend.Window else {
             fatalError("Scene updated with a backend incompatible with the window it was given")
         }

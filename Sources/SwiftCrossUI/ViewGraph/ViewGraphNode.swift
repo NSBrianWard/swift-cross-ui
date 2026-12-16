@@ -50,6 +50,16 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
     private(set) var lastProposedSize: ProposedViewSize
     /// Whether the widget has had its first update yet.
     private var hasHadFirstUpdate = false
+    /// The proposal and environment of the last commit, for
+    /// ``EquatableView``s, which keep that layout while they're unchanged.
+    private var committedProposal: ProposedViewSize?
+    private var committedFingerprint: EnvironmentFingerprint?
+    /// Set when the last layout was kept as committed, so the commit has
+    /// nothing to do.
+    private var keptCommittedLayout = false
+    /// Whether `currentLayout` is the one last committed (nothing has been
+    /// laid out since).
+    private var layoutIsCommitted = false
 
     /// A cancellable handle to the view's state property observations.
     private var cancellables: [Cancellable]
@@ -215,6 +225,25 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
             hasHadFirstUpdate = true
         }
 
+        if EquatableViewSettings.isEnabled,
+           let newView, let skippable = newView as? any SkipsEqualUpdates,
+           layoutIsCommitted, let currentLayout, let committedProposal,
+           proposedSize == committedProposal, lastProposedSize == committedProposal,
+           skippable.isEqual(to: view),
+           committedFingerprint == EnvironmentFingerprint(environment)
+        {
+            // An unchanged EquatableView under the committed proposal: what's
+            // on screen is still right.
+            view = newView
+            // A probing pass's environment (layout caching on) mustn't be
+            // the one later updates of this node start from.
+            if !environment.allowLayoutCaching { parentEnvironment = environment }
+            keptCommittedLayout = true
+            if UpdateStats.isEnabled { UpdateStats.reused += 1 }
+            return currentLayout
+        }
+        keptCommittedLayout = false
+
         if proposedSize == lastProposedSize && !resultCache.isEmpty
             && (!parentEnvironment.allowLayoutCaching || environment.allowLayoutCaching),
            let currentLayout
@@ -225,14 +254,18 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
             // current layout is being computed with caching, cause otherwise we could
             // end up using a layout computed with caching while computing a layout
             // without caching.
+            if UpdateStats.isEnabled { UpdateStats.reused += 1 }
             return currentLayout
         } else if environment.allowLayoutCaching, let cachedResult = resultCache[proposedSize] {
             // If this layout pass is a probing pass (not a final pass), then we
             // can reuse any layouts that we've computed since the cache was last
             // cleared. The cache gets cleared on commit.
+            if UpdateStats.isEnabled { UpdateStats.reused += 1 }
             return cachedResult
         }
 
+        if UpdateStats.isEnabled { UpdateStats.noteLayout(of: NodeView.self) }
+        layoutIsCommitted = false
         parentEnvironment = environment
         lastProposedSize = proposedSize
 
@@ -283,7 +316,17 @@ public class ViewGraphNode<NodeView: View, Backend: BaseAppBackend>: ModelObserv
             logger.warning("layout committed before being computed, ignoring")
             return .leafView(size: .zero)
         }
+        if keptCommittedLayout {
+            keptCommittedLayout = false
+            return currentLayout
+        }
+        if NodeView.self is any SkipsEqualUpdates.Type {
+            committedProposal = lastProposedSize
+            committedFingerprint = EnvironmentFingerprint(parentEnvironment)
+            layoutIsCommitted = !parentEnvironment.allowLayoutCaching
+        }
 
+        if UpdateStats.isEnabled { UpdateStats.committed += 1 }
         if !currentLayout.isNeverFocusable {
             BackendHelpers.applyFocusRelatedProperties(
                 from: parentEnvironment,

@@ -49,7 +49,7 @@ protocol ModelObserver: AnyObject, Sendable {
 /// skipped (their observation IDs no longer match).
 @MainActor
 enum ModelUpdateQueue {
-    private static var pending: [(depth: Int, order: Int, update: () -> Void)] = []
+    private static var pending: [(depth: Int, order: Int, label: String, update: () -> Void)] = []
     private static var isScheduled = false
 
     /// The depth given to view graph nodes created now: a node's children
@@ -59,9 +59,10 @@ enum ModelUpdateQueue {
     static func enqueue<Backend: BaseAppBackend>(
         depth: Int,
         backend: Backend,
+        label: @autoclosure () -> String = "",
         _ update: @escaping () -> Void
     ) {
-        pending.append((depth, pending.count, update))
+        pending.append((depth, pending.count, UpdateStats.isEnabled ? label() : "", update))
         guard !isScheduled else { return }
         isScheduled = true
         // Runs after the other updates queued by the same change.
@@ -72,7 +73,16 @@ enum ModelUpdateQueue {
         isScheduled = false
         let batch = pending.sorted { ($0.depth, $0.order) < ($1.depth, $1.order) }
         pending = []
-        for item in batch { item.update() }
+        UpdateStats.measure("model update (\(batch.count) queued)") {
+            for item in batch {
+                guard UpdateStats.isEnabled else { item.update(); continue }
+                let before = UpdateStats.laidOut
+                item.update()
+                if UpdateStats.laidOut != before {
+                    UpdateStats.note("  depth \(item.depth): \(UpdateStats.laidOut - before) laid out from \(item.label)")
+                }
+            }
+        }
     }
 }
 
@@ -107,7 +117,11 @@ extension ModelObserver {
         } onChange: { [backend, weak self] in
             backend.runInMainThread {
                 guard let self else { return }
-                ModelUpdateQueue.enqueue(depth: self.observationDepth, backend: backend) {
+                ModelUpdateQueue.enqueue(
+                    depth: self.observationDepth,
+                    backend: backend,
+                    label: String(describing: type(of: self)).prefix(160).description
+                ) {
                     [weak self] in
                     guard
                         self?.currentViewModelObservationID == observationTrackingID
